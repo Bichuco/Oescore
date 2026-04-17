@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Conversor CSV PRO</title>
+<style>
+body { font-family: Arial; padding: 20px; background:#f5f5f5 }
+.box { border:2px dashed #aaa; padding:20px; margin:10px 0; background:white }
+button { padding:12px 20px; font-size:16px; cursor:pointer }
+</style>
+</head>
+<body>
+<h2>Conversor CSV Inscripciones (PRO)</h2>
+<p>Arrastra los archivos o selecciónalos:</p>
+
+<div class="box">
+Plantilla (CSV destino):<br>
+<input type="file" id="template">
+</div>
+
+<div class="box">
+Archivo origen:<br>
+<input type="file" id="source">
+</div>
+
+<button onclick="procesar()">Convertir y descargar</button>
+
+<script>
+function limpiarTexto(texto) {
+    if (!texto) return "";
+    return texto
+        .replace(/Ã¡/g, "á")
+        .replace(/Ã©/g, "é")
+        .replace(/Ã­/g, "í")
+        .replace(/Ã³/g, "ó")
+        .replace(/Ãº/g, "ú")
+        .replace(/Ã±/g, "ñ")
+        .replace(/Ã/g, "í")
+        .replace(/\uFFFD/g, "");
+}
+
+function mapCategoria(cat) {
+    if (!cat) return "";
+    cat = cat.toUpperCase();
+    if (cat.includes("ROJA")) return "ROJO";
+    if (cat.includes("AMARILLA")) return "AMARILLO";
+    if (cat.includes("VERDE")) return "VERDE";
+    if (cat.includes("AZUL")) return "AZUL";
+    if (cat.includes("NARANJA")) return "NARANJA";
+    return cat;
+}
+
+function parseCSV(text, sep) {
+    return text.split(/\r?\n/).map(row => row.split(sep));
+}
+
+function detectarSeparador(text) {
+    return text.includes(";") ? ";" : ",";
+}
+
+function procesar() {
+    const tFile = document.getElementById("template").files[0];
+    const sFile = document.getElementById("source").files[0];
+
+    if (!tFile || !sFile) {
+        alert("Sube ambos archivos");
+        return;
+    }
+
+    const reader1 = new FileReader();
+    const reader2 = new FileReader();
+
+    reader1.onload = function(e1) {
+        reader2.onload = function(e2) {
+            let textTemplate = e1.target.result;
+            let textSource = e2.target.result;
+
+            const sepTemplate = detectarSeparador(textTemplate);
+            const sepSource = detectarSeparador(textSource);
+
+            const template = parseCSV(textTemplate, sepTemplate);
+            const source = parseCSV(textSource, sepSource);
+
+            const headers = template[0];
+            const sourceHeaders = source[0];
+
+            const idxNombre = sourceHeaders.findIndex(h => h.toLowerCase().includes("nombre"));
+            const idxApellidos = sourceHeaders.findIndex(h => h.toLowerCase().includes("apellidos"));
+            const idxCategoria = sourceHeaders.findIndex(h => h.toLowerCase().includes("categor"));
+            const idxChip = sourceHeaders.findIndex(h => h.toLowerCase().includes("sportident"));
+
+            let resultado = [headers];
+
+            for (let i = 1; i < source.length; i++) {
+                if (!source[i] || source[i].length < 2) continue;
+
+                let fila = new Array(headers.length).fill("");
+
+                const nombre = limpiarTexto(source[i][idxNombre]);
+                const apellidos = limpiarTexto(source[i][idxApellidos]);
+                const chip = source[i][idxChip];
+                const cat = source[i][idxCategoria];
+
+                if (headers.includes("Nombre")) fila[headers.indexOf("Nombre")] = nombre;
+                if (headers.includes("Apellidos")) fila[headers.indexOf("Apellidos")] = apellidos;
+                if (headers.includes("Nº chip")) fila[headers.indexOf("Nº chip")] = chip;
+                if (headers.includes("Corto")) fila[headers.indexOf("Corto")] = mapCategoria(cat);
+
+                resultado.push(fila);
+            }
+
+            let csv = resultado.map(r => r.join(";")).join("\n");
+
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "convertido.csv";
+            a.click();
+        };
+        reader2.readAsText(sFile, "latin1");
+    };
+
+    reader1.readAsText(tFile, "latin1");
+}
+</script>
+
+<hr>
+<h3>Cómo usarlo online</h3>
+<ol>
+<li>Sube este archivo a GitHub</li>
+<li>Activa GitHub Pages</li>
+<li>Lo tendrás como web permanente</li>
+</ol>
+
+</body>
+</html>
